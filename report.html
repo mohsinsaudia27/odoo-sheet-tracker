@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Odoo Requirements - Date Range Report</title>
+<style>
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+body{margin:0;background:#f4f6f8;color:#1f2937}
+header{background:#1e3a5f;color:#fff;padding:1rem 1.5rem;display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between}
+h1{font-size:1.25rem;margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+label{font-size:.85rem;font-weight:500}
+input[type="date"],select{padding:.4rem .6rem;border:1px solid #d1d5db;border-radius:6px;font-size:.85rem;background:#fff}
+button{padding:.5rem 1rem;border:none;border-radius:6px;font-size:.85rem;font-weight:600;cursor:pointer;transition:background .2s}
+.btn-primary{background:#2563eb;color:#fff}.btn-primary:hover{background:#1d4ed8}
+.btn-secondary{background:#6b7280;color:#fff}.btn-secondary:hover{background:#4b5563}
+.btn-success{background:#059669;color:#fff}.btn-success:hover{background:#047857}
+main{padding:1.5rem;max-width:1400px;margin:0 auto}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:1.5rem;margin-bottom:1.5rem}
+.card h2{margin:0 0 1rem;font-size:1.1rem;color:#1e3a5f}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}
+.stat{background:#f8fafc;border-radius:8px;padding:1rem;text-align:center}
+.stat-value{font-size:1.75rem;font-weight:700;color:#1e3a5f}
+.stat-label{font-size:.8rem;color:#6b7280;margin-top:.25rem}
+.filters-summary{display:flex;flex-wrap:wrap;gap:1rem;font-size:.85rem;color:#374151;background:#f0f4f8;padding:1rem;border-radius:8px;margin-bottom:1rem}
+.filters-summary span{background:#fff;padding:.25rem .75rem;border-radius:9999px;border:1px solid #e5e7eb}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th,td{border-bottom:1px solid #e5e7eb;padding:.75rem;text-align:left;vertical-align:top}
+th{background:#f9fafb;font-weight:600;color:#374151;position:sticky;top:0}
+tr:hover{background:#fafafa}
+.dept-badge{display:inline-block;padding:.15rem .5rem;border-radius:9999px;font-size:.7rem;font-weight:600;text-transform:uppercase}
+.dept-HR{background:#fef3c7;color:#92400e}
+.dept-Operations{background:#dbeafe;color:#1e40af}
+.dept-IT{background:#e0e7ff;color:#312e81}
+.dept-Accounting{background:#dcfce7;color:#166534}
+.dept-Master{background:#fce7f3;color:#9d174d}
+.pri-badge{display:inline-block;padding:.15rem .5rem;border-radius:9999px;font-size:.7rem;font-weight:600;text-transform:uppercase}
+.pri-High{background:#fee2e2;color:#991b1b}
+.pri-Medium{background:#fef3c7;color:#92400e}
+.pri-Low{background:#dcfce7;color:#166534}
+.status-badge{display:inline-block;padding:.15rem .5rem;border-radius:9999px;font-size:.7rem;font-weight:600}
+.status-Not Set{background:#f3f4f6;color:#374151}
+.status-In Progress{background:#dbeafe;color:#1e40af}
+.status-Done{background:#dcfce7;color:#166534}
+.status-Blocked{background:#fee2e2;color:#991b1b}
+.status-Review{background:#fce7f3;color:#9d174d}
+.expandable{max-height:3rem;overflow:hidden;position:relative;transition:max-height .3s}
+.expandable.expanded{max-height:500px}
+.expandable::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1.5rem;background:linear-gradient(to top,rgba(255,255,255,1),rgba(255,255,255,0));pointer-events:none}
+.expandable.expanded::after{display:none}
+.expand-btn{background:none;border:none;color:#2563eb;font-size:.75rem;cursor:pointer;padding:0;margin-top:.25rem;display:inline-flex;align-items:center;gap:.25rem}
+.expand-btn:hover{text-decoration:underline}
+.text-content{overflow-wrap:anywhere;word-break:break-word}
+.toolbar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:1rem}
+.toolbar select,.toolbar input{padding:.4rem .6rem;border:1px solid #d1d5db;border-radius:6px;font-size:.85rem}
+.hidden{display:none!important}
+.loading{text-align:center;padding:2rem;color:#6b7280}
+.empty{text-align:center;padding:2rem;color:#9ca3af}
+@media print{
+header,.controls,.toolbar,.expand-btn{display:none}
+main{padding:0}
+.card{box-shadow:none;border:1px solid #e5e7eb}
+th,td{border-color:#d1d5db}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>📊 Odoo Requirements - Date Range Report</h1>
+<div class="controls">
+<label>From: <input type="date" id="dateFrom"></label>
+<label>To: <input type="date" id="dateTo"></label>
+<label>Team:
+<select id="teamFilter">
+<option value="">All Teams</option>
+<option value="HR">HR</option>
+<option value="Operations">Operations</option>
+<option value="IT">IT</option>
+<option value="Accounting">Accounting</option>
+<option value="Master">Master</option>
+</select>
+</label>
+<label>Priority:
+<select id="priFilter">
+<option value="">All</option>
+<option value="High">High</option>
+<option value="Medium">Medium</option>
+<option value="Low">Low</option>
+</select>
+</label>
+<label>Status:
+<select id="statusFilter">
+<option value="">All</option>
+<option value="Not Set">Not Set</option>
+<option value="In Progress">In Progress</option>
+<option value="Done">Done</option>
+<option value="Blocked">Blocked</option>
+<option value="Review">Review</option>
+</select>
+</label>
+<button class="btn-primary" id="btnGenerate">Generate Report</button>
+<button class="btn-secondary" id="btnPrint" onclick="window.print()">Print / Save PDF</button>
+<button class="btn-success" id="btnExport" onclick="exportCSV()">Export CSV</button>
+</div>
+</header>
+<main>
+<div class="card">
+<h2>Report Summary</h2>
+<div class="filters-summary" id="filtersSummary"></div>
+<div class="stats-grid" id="statsGrid"></div>
+</div>
+<div class="card">
+<h2>Requirements Details</h2>
+<div class="toolbar">
+<label>Search: <input type="text" id="searchInput" placeholder="Search requirements..."></label>
+<label>Rows per page:
+<select id="pageSize">
+<option value="25">25</option>
+<option value="50">50</option>
+<option value="100">100</option>
+<option value="200">200</option>
+</select>
+</label>
+<div style="flex:1"></div>
+<span id="pageInfo"></span>
+<button class="btn-secondary" id="btnPrev" onclick="changePage(-1)">Previous</button>
+<button class="btn-secondary" id="btnNext" onclick="changePage(1)">Next</button>
+</div>
+<div class="loading" id="loading">Loading data from Google Sheets...</div>
+<div class="empty hidden" id="emptyState">No requirements match the selected criteria.</div>
+<table class="hidden" id="reportTable">
+<thead>
+<tr>
+<th>#</th><th>Team</th><th>Requirement / Action</th><th>Remarks</th><th>Odoo Comments</th>
+<th>Category</th><th>Area</th><th>Priority</th><th>Status</th>
+<th>Created</th><th>Due Date</th><th>Closed</th><th>Owner</th>
+</tr>
+</thead>
+<tbody id="reportBody"></tbody>
+</table>
+<div class="toolbar">
+<div style="flex:1"></div>
+<span id="pageInfoBottom"></span>
+<button class="btn-secondary" id="btnPrevBottom" onclick="changePage(-1)">Previous</button>
+<button class="btn-secondary" id="btnNextBottom" onclick="changePage(1)">Next</button>
+</div>
+</div>
+</main>
+<script>
+const SHEET_ID='1_QvnBz0OR7IwShb1e6L_s3LzVxp_rOyLqxYxwWrxUWA';
+const TEAMS=['HR','Operations','IT','Accounting','Master'];
+const H={'status':['Status'], 'req':['Requirement / Action'], 'area':['Area'], 'cat':['Category'],
+  'pri':['Priority'], 'date':['Created Date'], 'due':['Due Date'], 'closed':['Closed Date'],
+  'remarks':['Business Remarks'], 'odoo':['Odoo Team Comments'], 'owner':['Owner'],
+  'company':['Company / Department']};
+
+let allData=[], filteredData=[], currentPage=1, pageSize=25;
+
+function msg(el,t,bad){el.textContent=t;el.style.color=bad?'#dc2626':'#059669'}
+
+const pd=s=>{if(!s)return null;s=String(s).trim();
+  let m=s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
+  if(m)return new Date(+m[3],+m[1]-1,+m[2]);
+  m=s.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/);
+  if(m)return new Date(+m[1],+m[2]-1,+m[3]);
+  m=s.match(/^(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})$/i);
+  if(m)return new Date(+m[3],'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[2].toLowerCase().slice(0,3))/3,+m[1]);
+  const d=new Date(s);return isNaN(d)?null:d
+};
+
+function inRange(d,from,to){if(!d)return true;const dt=pd(d);if(!dt)return true;
+  if(from&&dt<new Date(from))return false;if(to&&dt>new Date(to))return false;return true}
+
+const csvRows=text=>{const rows=[];let row=[],c='',q=false;
+for(let i=0;i<text.length;i++){const ch=text[i];
+if(ch==='"'){if(q&&text[i+1]==='"'){c+='"';i++}else q=!q}
+else if(ch===','&&!q){row.push(c);c=''}
+else if((ch==='\n'||ch==='\r')&&!q){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(c);rows.push(row);row=[];c=''}
+else c+=ch}if(c||row.length){row.push(c);rows.push(row)}return rows};
+
+function parse(src,rows){let hi=-1;
+for(let i=0;i<Math.min(rows.length,20);i++){
+  const hs=(rows[i]||[]).map(x=>String(x||'').trim().toLowerCase());
+  if(hs.some(h=>h.includes('requirement / action')||h.includes('requirement'))){hi=i;break}}
+if(hi<0)hi=rows[1]?1:0;
+const hdr=(rows[hi]||[]).map(x=>String(x||''));
+const c={};for(const k in H){const i=hdr.findIndex(h=>h.trim().toLowerCase()===H[k][0]);c[k]=i<0?H[k][1]:i}
+c.extra=14;
+const dt=s=>{s=String(s||'').trim();if(!s)return '';const d=pd(s);if(d&&!isNaN(d))return d.getDate()+' '+d.toLocaleString('en',{month:'short'})+' '+d.getFullYear();return s};
+const out=[];let comp='';
+rows.slice(hi+1).forEach((r,i)=>{const g=j=>String(r[j]==null?'':r[j]).trim();
+if(!r.slice(0,15).some(x=>String(x||'').trim()))return;
+if(g(c.company))comp=g(c.company);
+if(!g(c.req))return;
+const p=g(c.pri).toLowerCase();const row=hi+i+2;
+out.push({row,id:src+':'+row,live:true,src,dept:src==='Master'?'':src,company:comp,
+area:g(c.area),req:g(c.req),rd:g(c.rd),cat:g(c.cat),date:dt(g(c.date)),pri:p?p[0].toUpperCase()+p.slice(1):'',
+status:g(c.status)||'Not Set',remarks:g(c.remarks),due:dt(g(c.due)),closed:dt(g(c.closed)),
+odoo:g(c.odoo),owner:g(c.owner),extra:g(c.extra)})});return out}
+
+async function fetchSheet(name){
+  const url=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(name)}`;
+  const res=await fetch(url);if(!res.ok)throw new Error(`Failed to fetch ${name}: ${res.status}`);
+  return parse(name,csvRows(await res.text()))}
+
+async function loadAll(){
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('reportTable').classList.add('hidden');
+  document.getElementById('emptyState').classList.add('hidden');
+  try{const results=await Promise.all(TEAMS.map(fetchSheet));
+  allData=results.flat();applyFilters()}catch(e){console.error(e);msg(document.getElementById('loading'),'Error loading data: '+e.message,true)}}
+
+function applyFilters(){
+  const from=document.getElementById('dateFrom').value;
+  const to=document.getElementById('dateTo').value;
+  const team=document.getElementById('teamFilter').value;
+  const pri=document.getElementById('priFilter').value;
+  const status=document.getElementById('statusFilter').value;
+  const search=document.getElementById('searchInput').value.toLowerCase();
+
+  filteredData=allData.filter(d=>{
+    if(!inRange(d.date,from,to))return false;
+    if(!inRange(d.due,from,to))return false;
+    if(!inRange(d.closed,from,to))return false;
+    if(team&&d.src!==team)return false;
+    if(pri&&d.pri!==pri)return false;
+    if(status&&d.status!==status)return false;
+    if(search){
+      const hay=(d.req+d.remarks+d.odoo+d.area+d.cat+d.owner+d.company).toLowerCase();
+      if(!hay.includes(search))return false;
+    }
+    return true
+  });
+  currentPage=1;render()
+}
+
+function render(){
+  const tbody=document.getElementById('reportBody');
+  const table=document.getElementById('reportTable');
+  const empty=document.getElementById('emptyState');
+  const loading=document.getElementById('loading');
+  loading.classList.add('hidden');
+  if(filteredData.length===0){table.classList.add('hidden');empty.classList.remove('hidden');updateStats();return}
+  empty.classList.add('hidden');table.classList.remove('hidden');
+  pageSize=parseInt(document.getElementById('pageSize').value);
+  const start=(currentPage-1)*pageSize;const end=start+pageSize;
+  const pageData=filteredData.slice(start,end);
+  tbody.innerHTML=pageData.map((d,i)=>`<tr>
+<td>${start+i+1}</td>
+<td>${d.src}${d.dept?'<br><span class="dept-badge dept-'+d.dept+'">'+d.dept+'</span>':''}</td>
+<td class="text-content">${escapeHtml(d.req)}</td>
+<td class="text-content">${renderExpandable(d.remarks)}</td>
+<td class="text-content">${renderExpandable(d.odoo)}</td>
+<td>${escapeHtml(d.cat)}</td><td>${escapeHtml(d.area)}</td>
+<td><span class="pri-badge pri-'+d.pri+'">'+d.pri+'</span></td>
+<td><span class="status-badge status-'+d.status.replace(/\s+/g,'-')+'">'+d.status+'</span></td>
+<td>${d.date}</td><td>${d.due}</td><td>${d.closed}</td><td>${escapeHtml(d.owner)}</td>
+</tr>`).join('');
+  updateStats();updatePagination()
+}
+
+function escapeHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+function renderExpandable(text){
+  const t=String(text||'').trim();if(!t)return '-';
+  const id='exp'+Math.random().toString(36).slice(2);
+  return `<div class="expandable" id="${id}">${escapeHtml(t)}</div><button class="expand-btn" onclick="toggleExpand('${id}',this)"><span>▼</span> Read more</button>`}
+
+function toggleExpand(id,btn){
+  const el=document.getElementById(id);if(!el)return;
+  el.classList.toggle('expanded');
+  const expanded=el.classList.contains('expanded');
+  btn.innerHTML=(expanded?'▲':'▼')+' '+(expanded?'Show less':'Read more')}
+
+function updateStats(){
+  const total=filteredData.length;
+  const byPri={High:0,Medium:0,Low:0};const byStatus={};
+  filteredData.forEach(d=>{byPri[d.pri]=(byPri[d.pri]||0)+1;byStatus[d.status]=(byStatus[d.status]||0)+1});
+  const from=document.getElementById('dateFrom').value||'All time';
+  const to=document.getElementById('dateTo').value||'All time';
+  const team=document.getElementById('teamFilter').value||'All';
+  document.getElementById('filtersSummary').innerHTML=`<span>Date: ${from} → ${to}</span><span>Team: ${team}</span><span>Priority: ${document.getElementById('priFilter').value||'All'}</span><span>Status: ${document.getElementById('statusFilter').value||'All'}</span>`;
+  document.getElementById('statsGrid').innerHTML=`
+<div class="stat"><div class="stat-value">${total}</div><div class="stat-label">Total Requirements</div></div>
+<div class="stat"><div class="stat-value">${byPri.High||0}</div><div class="stat-label">High Priority</div></div>
+<div class="stat"><div class="stat-value">${byPri.Medium||0}</div><div class="stat-label">Medium Priority</div></div>
+<div class="stat"><div class="stat-value">${byPri.Low||0}</div><div class="stat-label">Low Priority</div></div>
+<div class="stat"><div class="stat-value">${byStatus['Done']||0}</div><div class="stat-label">Completed</div></div>
+<div class="stat"><div class="stat-value">${byStatus['In Progress']||0}</div><div class="stat-label">In Progress</div></div>
+<div class="stat"><div class="stat-value">${byStatus['Blocked']||0}</div><div class="stat-label">Blocked</div></div>
+<div class="stat"><div class="stat-value">${byStatus['Not Set']||0}</div><div class="stat-label">Not Set</div></div>`}
+
+function updatePagination(){
+  const totalPages=Math.ceil(filteredData.length/pageSize)||1;
+  const info=`Page ${currentPage} of ${totalPages} (${filteredData.length} items)`;
+  document.getElementById('pageInfo').textContent=info;
+  document.getElementById('pageInfoBottom').textContent=info;
+  document.getElementById('btnPrev').disabled=currentPage===1;
+  document.getElementById('btnNext').disabled=currentPage===totalPages;
+  document.getElementById('btnPrevBottom').disabled=currentPage===1;
+  document.getElementById('btnNextBottom').disabled=currentPage===totalPages}
+
+function changePage(delta){
+  const totalPages=Math.ceil(filteredData.length/pageSize)||1;
+  currentPage=Math.max(1,Math.min(totalPages,currentPage+delta));render()}
+
+function exportCSV(){
+  if(filteredData.length===0){alert('No data to export');return}
+  const headers=['#','Team','Requirement / Action','Remarks','Odoo Comments','Category','Area','Priority','Status','Created','Due Date','Closed','Owner'];
+  const rows=filteredData.map((d,i)=>[i+1,d.src,d.req,d.remarks,d.odoo,d.cat,d.area,d.pri,d.status,d.date,d.due,d.closed,d.owner].map(v=>'"'+String(v||'').replace(/"/g,'""')+'"').join(','));
+  const csv=[headers.join(','),...rows].join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download=`odoo-report-${new Date().toISOString().slice(0,10)}.csv`;a.click();URL.revokeObjectURL(url)}
+
+document.getElementById('btnGenerate').addEventListener('click',applyFilters);
+document.getElementById('searchInput').addEventListener('input',()=>{currentPage=1;applyFilters()});
+document.getElementById('pageSize').addEventListener('change',()=>{currentPage=1;render()});
+
+const today=new Date().toISOString().slice(0,10);
+const monthAgo=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+document.getElementById('dateFrom').value=monthAgo;
+document.getElementById('dateTo').value=today;
+
+loadAll();
+</script>
+</body>
+</html>
