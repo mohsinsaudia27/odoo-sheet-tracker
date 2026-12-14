@@ -50,7 +50,7 @@ input[type=search]{flex:1;min-width:180px;padding:7px 12px;border-radius:99px;bo
 .sbox:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px rgba(79,70,229,.16)}
 .sbox input[type=search]{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;padding:10px 0;border-radius:0}
 #cnt{color:var(--mu);font-size:13px;font-weight:600;margin:0}
-.fp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,max-content));gap:16px 32px;align-items:start}
+.fp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px 32px;align-items:start}
 .fl{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin-bottom:6px}
 .seg{display:inline-flex;max-width:100%;overflow-x:auto;border:1px solid var(--bd);border-radius:10px;background:var(--bg);padding:3px;gap:2px}
 .seg button{border:0;background:transparent;color:var(--mu);padding:6px 12px;border-radius:8px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
@@ -133,9 +133,10 @@ const K4=['HR','Operations','IT','Accounting'];
 const SHEET='13lK4h2TlrQ62xD9K0tmHYtOpGf0DokU4M_21015z9Yg';
 const TABS=[['Master','Master Requirements Tracker '],['HR','HR Requirements'],['Operations','Operations Requirements '],['IT','IT Requirements'],['Accounting','Accounting Requirements']];
 const H={company:['company name',0],area:['area / module name',1],req:['requirement / action',2],rd:['requesting department',3],cat:['request category',4],date:['request date',5],pri:['priority',6],remarks:['remarks',8],status:['implementation status',9],due:['committed completion date',10],closed:['actual closure date',11],odoo:['odoo remarks / blockers',12],owner:['responsible owner',13]};
+const companyDepts={};
 const COLS=['company','area','req','rd','cat','date','pri','remarks','status','due','closed','odoo','owner'];
 const COL_LABELS={company:'Company Name',area:'Area / Module',req:'Requirement / Action',rd:'Requesting Dept',cat:'Request Category',date:'Request Date',pri:'Priority',remarks:'Business Remarks',status:'Implementation Status',due:'Committed Completion',closed:'Actual Closure',odoo:"Odoo Remarks / Blockers",owner:'Responsible Owner'};
-let depts=[],mcp=null,busy=false,ED=null,COLI={},currentTeam='All',expandState={};
+let depts=[]; let currentNoteId; let SEG={}; mcp=null; busy=false; ED=null; COLI={}; currentTeam='All'; expandState={};
 const msg=(t,bad)=>{const m=document.getElementById('syncMsg');m.textContent=t;m.style.fontWeight=bad?'700':'400'};
 
 sync();
@@ -144,18 +145,19 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;',
 function pd(s){const m=String(s||'').trim().match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})$/);if(m){const d=new Date(+m[3]<100?2000+ +m[3]:+m[3],+m[2]-1,+m[1]);if(!isNaN(d))return d}const d=new Date(s);return isNaN(d)?null:d}
 function v(x){return `var(${x})`}
 function counts(a){const c={};a.forEach(t=>c[t.status]=(c[t.status]||0)+1);return c}
-function deptCards(){document.getElementById('depts').innerHTML=depts.filter(d=>d!=='All').map(d=>{const a=V().filter(t=>t.dept===d),c=counts(a);const tot=a.length,crit=c.Critical||0,high=c.High||0,open=a.filter(t=>t.status!=='Closed'&&t.status!=='Done'&&t.status!=='Cancelled').length;return `<div class="dc ${currentTeam===d||(currentTeam==='All'&&d!=='')?'on':''}" onclick="setTeam('${esc(d)}')"><h3>${esc(d||'Master/Other')} <span>${tot} tasks</span></h3><div class="bar"><i style="width:${tot?Math.round((crit+high)/tot*100):0}%;background:var(--crit)"></i><i style="width:${tot?Math.round(open/tot*100):0}%;background:var(--high);margin-left:2px"></i></div><small>${crit} critical · ${high} high · ${open} open</small></div>`}).join('')}
+function deptCards(){document.getElementById('depts').innerHTML=depts.filter(d=>d!=='All').map(d=>{const a=V().filter(t=>t.dept===d),c=counts(a);const tot=a.length,crit=c.Critical||0,high=c.High||0,medium=c.Medium||0,low=c.Low||0,closed=a.filter(t=>t.status==='Closed'||t.status==='Done').length,open=a.filter(t=>t.status!=='Closed'&&t.status!=='Done'&&t.status!=='Cancelled').length;return `<div class="dc ${currentTeam===d||(currentTeam==='All'&&d!=='')?'on':''}" onclick="setTeam('${esc(d)}')"><h3>${esc(d||'Master/Other')} <span>${tot} tasks</span></h3><div class="bar"><i style="width:${tot?Math.round((crit+high)/tot*100):0}%;background:var(--crit)"></i><i style="width:${tot?Math.round((medium+low)/tot*100):0}%;background:var(--prog)"></i><i style="width:${tot?Math.round(open/tot*100):0}%;background:var(--high);margin-left:2px"></i></div><small>${crit} critical · ${high} high · ${medium} medium · ${low} low · ${closed} closed/${open} open</small></div>`}).join('')}
 function setTeam(team){currentTeam=team;S.dept=team==='All'?'All':team;render()}
 function setSeg(g,i){S[g]=SEG[g][i];render()}
 function resetF(){Object.assign(S,{dept:currentTeam==='All'?'All':currentTeam,pri:'All',st:'All',q:'',rf:'',rt:'',cf:'',ct:'',hide:true});render()}
 function tools(){SEG.dept=depts;SEG.pri=PRI;
 const sts=['All',...Object.entries(D.reduce((m,t)=>(m[t.status]=(m[t.status]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]).map(x=>x[0])];
 const seg=(g,arr)=>`<div class="seg">${arr.map((x,i)=>`<button class="${S[g]===x?'on':''}" onclick="setSeg('${g}',${i})">${esc(x)}</button>`).join('')}</div>`;
-const dr=(a,b)=>`<div class="dr"><input type="date" value="${S[a]}" onchange="S.${a}=this.value;list()"><span>→</span><input type="date" value="${S[b]}" onchange="S.${b}=this.value;list()"></div>`;
+const dr=(a,b)=>`<div class="dr"><input type="date" value="${S[a]}" onchange="S.${a}=this.value;render()"><span>→</span><input type="date" value="${S[b]}" onchange="S.${b}=this.value;render()"></div>`;
 const teamOpts=['All',...K4].map(t=>`<option value="${esc(t)}" ${currentTeam===t?'selected':''}>${t==='All'?'All Teams':esc(t)}</option>`).join('');
-document.getElementById('tools').innerHTML=`<div class="fp"><div class="fp-top"><div class="team-selector"><label>Team Context</label><select onchange="setTeam(this.value)">${teamOpts}</select></div><div class="sbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search requirements, business remarks, Odoo comments, owner, row number…" value="${esc(S.q)}" oninput="S.q=this.value;list()"></div><span id="cnt"></span><button class="chip" onclick="resetF()">↺ Reset filters</button><button class="chip" onclick="openCreateRowModal()">+ Create New Row</button></div>
+document.getElementById('tools').innerHTML=`<div class="fp"><div class="fp-top"><div class="team-selector"><label>Team Context</label><select onchange="setTeam(this.value)">${teamOpts}</select></div><div class="sbox"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search requirements, business remarks, Odoo comments, owner, row number…" value="${esc(S.q)}" oninput="S.q=this.value;render()"></div><span id="cnt"></span><button class="chip" onclick="resetF()">↺ Reset filters</button></div>
 <div class="fp-grid"><div><div class="fl">Department</div>${seg('dept',depts)}</div><div><div class="fl">Priority</div>${seg('pri',PRI)}</div>
 <div><div class="fl">Status</div><select class="sel" onchange="S.st=this.value;render()">${sts.map(x=>`<option value="${esc(x)}" ${S.st===x?'selected':''}>${x==='All'?'All statuses':esc(x)}</option>`).join('')}</select></div>
+<div><div class="fl">Company</div><select class="sel" onchange="S.co=this.value;render()"><option value="All">All Companies</option>${Object.keys(companyDepts).sort().map(c=>`<option value="${c}" ${S.co===c?'selected':''}>${c}</option>`).join('')}</select></div>
 <div><div class="fl">Duplicates</div><label class="tg"><input type="checkbox" ${S.hide?'checked':''} onchange="S.hide=this.checked;render()"> <span class="sl"></span><span>Hide duplicates</span></label></div>
 <div><div class="fl">Request date</div>${dr('rf','rt')}</div><div><div class="fl">Committed completion</div>${dr('cf','ct')}</div></div></div>`}
 function inR(v,f,t){if(!v)return true;const d=pd(v);if(!d)return true;return(!f||d>=pd(f))&&(!t||d<=pd(t))}
@@ -215,11 +217,11 @@ let a=V().filter(t=>{const hay=norm([t.area,t.req,t.remarks,t.odoo,t.extra,t.own
 a.sort((x,y)=>(openCheck(y)-openCheck(x))||((rank[x.pri]??4)-(rank[y.pri]??4))||(overdue(y)-overdue(x)));
 const g={};a.forEach(t=>(g[t.dept]=g[t.dept]||[]).push(t));
 document.getElementById('out').innerHTML=a.length?Object.entries(g).map(([d,x])=>`<h2 class="sec">${d} <em>${x.length} tasks · ${x.filter(t=>t.pri==='Critical').length} critical</em></h2><div class="list">${x.map(card).join('')}</div>`).join(''):'<div class="empty">No tasks match these filters.</div>'}
-function render(){kpis(V().filter(t=>S.dept==='All'||t.dept===S.dept));deptCards();tools();list()}
-function kpis(arr){const c=counts(arr);const open=arr.filter(openCheck).length;const crit=c.Critical||0;const high=c.High||0;const over=arr.filter(overdue).length;document.getElementById('kpis').innerHTML=`<div class="kpi" style="--c:var(--crit)"><b>${arr.length}</b><span>Total Tasks</span></div><div class="kpi" style="--c:var(--high)"><b>${open}</b><span>Open</span></div><div class="kpi" style="--c:var(--crit)"><b>${crit}</b><span>Critical</span></div><div class="kpi" style="--c:var(--high)"><b>${high}</b><span>High</span></div><div class="kpi" style="--c:var(--prog)"><b>${over}</b><span>Overdue</span></div>`}
+function render(){const f=V();kpis(f);deptCards();tools();list()}
+function kpis(arr){const c=counts(arr);const open=arr.filter(openCheck).length;const crit=c.Critical||0;const high=c.High||0;const over=arr.filter(overdue).length;const closed=arr.filter(t=>t.status==='Closed'||t.status==='Done').length;const pct=arr.length?Math.round(closed/arr.length*100):0;document.getElementById('kpis').innerHTML=`<div class="kpi" style="--c:var(--crit)"><b>${arr.length}</b><span>Total Tasks</span></div><div class="kpi" style="--c:var(--high)"><b>${open}</b><span>Open</span></div><div class="kpi" style="--c:var(--crit)"><b>${crit}</b><span>Critical</span></div><div class="kpi" style="--c:var(--high)"><b>${high}</b><span>High</span></div><div class="kpi" style="--c:var(--prog)"><b>${over}</b><span>Overdue</span></div><div class="kpi" style="--c:var(--pend)"><b>${pct}%</b><span>Completion</span></div>`}
 const inList=t=>true;
 const hidden=t=>S.hide&&t.dup&&inList(t.dup);
-const V=()=>D.filter(t=>inList(t)&&!hidden(t));
+const V=()=>D.filter(t=>inList(t)&&!hidden(t)&&(S.co==='All'||!S.co||t.company===S.co)&&(S.dept==='All'||t.dept===S.dept));
 const STOP=new Set('the a an of to in for and or on with from by is be as at that this it into all any'.split(' '));
 const tk=s=>new Set((String(s).toLowerCase().match(/[a-z0-9]+/g)||[]).filter(w=>!STOP.has(w)));
 const nz=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -259,7 +261,7 @@ if(c==='stale')return 'the sheet changed since the last sync — press Sync, the
 if(c==='tool_error'&&/permission|forbidden|403|not have/i.test(m))return 'you don’t have permission to edit this sheet';
 if(c==='server_unavailable'||c==='upstream_error'||c==='cancelled')return 'couldn’t confirm the save — press Sync to check the sheet before trying again';
 return 'Unknown error'};
-async function writeRec(x,ch){const c=COLI[x.src],tab=TABS.find(a=>a[0]===x.src)[1];
+async function writeRec(x,ch){const c=COLI[x.src],tab='Master Requirements Tracker ';
 const r=await mcp.callTool('Google Sheets','get_values',{spreadsheetId:SHEET,range:"'"+tab+"'!A"+x.row+":O"+x.row},{cache:false});
 const p=(r&&r.payload&&r.payload.values)?r.payload:(r&&r.structuredContent)||{};const row=(p.values&&p.values[0])||[];
 const cell=i=>tr(row[i]).toLowerCase();
@@ -280,7 +282,6 @@ if(!ED)return;ED.busy=false;
 if(allok){ED=null;render();msg('Saved to Google Sheet · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))}
 else{ED.err=1;ED.msg=out.join(' · ');list()}}
 
-const msg=(t,bad)=>{const m=document.getElementById('syncMsg');m.textContent=t;m.style.fontWeight=bad?'700':'400'};
 function parse(src,rows){let hi=-1;for(let i=0;i<Math.min(rows.length,20);i++){const hs=(rows[i]||[]).map(x=>String(x||'').trim().toLowerCase());if(hs.some(h=>h.includes('requirement / action')||h.includes('requirement'))) {hi=i;break}}
 if(hi<0)hi=rows[1]?1:0;const hdr=(rows[hi]||[]).map(x=>String(x||''));const c={};
 for(const k in H){const i=hdr.findIndex(h=>h.trim().toLowerCase().replace(/^\s+/,'')===H[k][0]);c[k]=i<0?H[k][1]:i}
@@ -295,7 +296,18 @@ const res=await Promise.allSettled(TABS.map(async([d,t])=>{if(mcp){try{const r=a
 const rows=await fetchPublicSheet(t);return parse(d,rows)}));
 const ok=[],bad=[];res.forEach((r,i)=>r.status==='fulfilled'?ok.push([TABS[i][0],r.value]):bad.push([TABS[i][0],r.reason]));
 if(!ok.length){msg('Couldn\'t reach the live Google Sheet. Showing the 02 Dec snapshot.',1);return}
-const okd=ok.map(x=>x[0]);D=[...D.filter(t=>!okd.includes(t.src)),...ok.flatMap(x=>x[1])];markDup();render();const tm=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const okd=ok.map(x=>x[0]);D=[...D.filter(t=>!okd.includes(t.src)),...ok.flatMap(x=>x[1])];markDup();
+
+// Collect unique company names from all rows and populate global companyDepts
+const compSet = new Set();
+D.forEach(t => { if(t.company) compSet.add(t.company); });
+// Clear and repopulate the global companyDepts object
+Object.keys(companyDepts).forEach(k => delete companyDepts[k]);
+[...compSet].forEach(comp => { companyDepts[comp] = []; });
+D.forEach(t => { if(t.company && companyDepts[t.company]) companyDepts[t.company].push(t.dept); });
+companyDepts['All'] = ['All', ...K4];
+
+render();const tm=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 msg(bad.length?'Live sync partly updated '+tm+' — failed: '+bad.map(x=>x[0]).join(', '):'● Live from Google Sheets · synced '+tm+(mcp?' · editing available':''),bad.length)}
 finally{busy=false;b.disabled=false}}
 
@@ -307,80 +319,6 @@ function openCreateRowModal(){createRowData={team:currentTeam==='All'?K4[0]:curr
 function closeCreateRowModal(){document.getElementById('createRowModal').classList.remove('on');}
 function setTeamContext(team){currentTeam=team;closeTeamContextModal();openCreateRowModal();}
 
-function renderCreateRowModal(){
-const teamOpts=K4.map(t=>`<option value="${t}" ${createRowData.team===t?'selected':''}>${t}</option>`).join('');
-const colOpts=COLS.map(c=>`<option value="${c}" ${createRowData.referenceCol===c?'selected':''}>${COL_LABELS[c]}</option>`).join('');
-const posBtns=['before','after'].map(p=>`<button class="pos-btn ${createRowData.position===p?'on':''}" onclick="setPosition('${p}')">${p.charAt(0).toUpperCase()+p.slice(1)}</button>`).join('');
-const fields=COLS.map(c=>`<div class="field"><label>${COL_LABELS[c]}</label><input type="text" value="${esc(createRowData.values[c]||'')}" oninput="createRowData.values['${c}']=this.value" placeholder="Enter ${COL_LABELS[c].toLowerCase()}"></div>`).join('');
-
-let previewHtml='';
-if(previewData){
-const headers=['#',...COLS.map(c=>COL_LABELS[c])];
-const rows=previewData.map((row,i)=>`<tr>${[i+1,...COLS.map(c=>esc(row[c]||''))].map(v=>`<td>${v}</td>`).join('')}</tr>`).join('');
-previewHtml=`<div class="data-preview"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-
-document.getElementById('createRowContent').innerHTML=`
-<div class="create-form">
-<div class="row">
-<div class="field" style="flex:1"><label>Target Team / Sheet</label><select onchange="createRowData.team=this.value;updatePreview()">${teamOpts}</select></div>
-<div class="field" style="flex:1"><label>Insert Position</label><div class="position-selector"><span>Relative to reference row:</span>${posBtns}</div></div>
-</div>
-<div class="row">
-<div class="field" style="flex:1"><label>Reference Column</label><select onchange="createRowData.referenceCol=this.value;updatePreview()">${colOpts}</select></div>
-<div class="field" style="flex:1"><label>Reference Value (exact match)</label><input type="text" value="${esc(createRowData.referenceVal)}" oninput="createRowData.referenceVal=this.value;updatePreview()" placeholder="Enter exact value to match in reference column"></div>
-</div>
-<div class="hint">Fill in the fields below for the new row. Leave empty for defaults.</div>
-<div class="row">${fields}</div>
-<div class="actions">
-<button class="chip" onclick="previewCreateRow()">Preview</button>
-<button class="chip on" onclick="createRow()">Create Row in Google Sheet</button>
-<button class="chip" onclick="closeCreateRowModal()">Cancel</button>
-</div>
-${previewHtml}
-`;
-updatePreview();
-}
-
-function setPosition(pos){createRowData.position=pos;renderCreateRowModal();}
-
-function updatePreview(){
-const team=createRowData.team;
-const col=createRowData.referenceCol;
-const val=createRowData.referenceVal.toLowerCase().trim();
-const sourceData=D.filter(t=>t.src===team||(team==='Master'&&t.src==='Master'));
-if(!val){
-previewData=sourceData.slice(0,10).map(t=>({...t,__new:false}));
-}else{
-const matches=sourceData.filter(t=>String(t[col]||'').toLowerCase().trim()===val);
-if(matches.length){
-const idx=sourceData.findIndex(t=>t.id===matches[0].id);
-const start=Math.max(0,idx-2);
-previewData=sourceData.slice(start,start+8).map((t,i)=>({...t,__new:i===matches.findIndex(m=>m.id===t.id) && createRowData.position==='after',__newBefore:i===matches.findIndex(m=>m.id===t.id) && createRowData.position==='before'}));
-}else{
-previewData=sourceData.slice(0,5).map(t=>({...t,__new:false}));
-}
-}
-renderCreateRowModal();
-}
-
-function previewCreateRow(){updatePreview();}
-
-function createRow(){
-const team=createRowData.team;
-const values=createRowData.values;
-if(!values.req||!values.req.trim()){
-alert('Requirement / Action is required');
-return;
-}
-const tab=TABS.find(t=>t[0]===team)[1];
-const newRow={...values,src:team,dept:team==='Master'?'':team,live:true,status:values.status||'Not Set',pri:values.pri||'',date:new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}),row:null,id:'new:'+Date.now()};
-if(mcp){
-saveNewRowToSheet(team,tab,newRow);
-}else{
-alert('Google Sheets editing requires MCP connection. Please sync first to enable editing.');
-}
-}
 
 async function saveNewRowToSheet(team,tab,newRow){
 try{
