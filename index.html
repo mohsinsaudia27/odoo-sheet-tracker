@@ -202,7 +202,7 @@ const dupHtml=t.dup?'<span class="b" style="background:#7c3aed">DUPLICATE of '+e
 const twinHtml=t.twin?'<span class="b rw">also in Master'+rw(t.twin)+'</span>':'';
 const overdueHtml=overdue(t)?'<span class="b" style="background:var(--crit)">OVERDUE</span>':'';
 const priHtml=(t.pri||'No priority').toUpperCase();
-const signoffHtml=t.signoff?`<span class="b">${esc(t.signoff)}</span>':'';
+const signoffHtml=t.signoff?`<span class="b">${esc(t.signoff)}</span>`:'';
 const dupWarn=t.dup&&t.dup.pri!==t.pri?'<div class="meta late">⚠ '+esc(t.dup.src)+' sheet has priority "'+esc(t.dup.pri||'not set')+'" for this task</div>':'';
 
 return '<div class="t" style="--pc:'+v(PC[t.pri]||'--ns')+'">'+
