@@ -132,10 +132,10 @@ const PRI=['Critical','High','Medium','Low'];
 const K4=['HR','Operations','IT','Accounting'];
 const SHEET='13lK4h2TlrQ62xD9K0tmHYtOpGf0DokU4M_21015z9Yg';
 const TABS=[['Master','Master Requirements Tracker '],['HR','HR Requirements'],['Operations','Operations Requirements '],['IT','IT Requirements'],['Accounting','Accounting Requirements']];
-const H={company:['company name',0],area:['area / module name',1],req:['requirement / action',2],rd:['requesting department',3],cat:['request category',4],date:['request date',5],pri:['priority',6],remarks:['remarks',8],status:['implementation status',9],due:['committed completion date',10],closed:['actual closure date',11],odoo:['odoo remarks / blockers',12],owner:['responsible owner',13]};
+const H={company:['company name',0],area:['area / module name',1],req:['requirement / action',2],rd:['requesting department',3],cat:['request category',4],date:['request date',5],pri:['priority',6],signoff:['business signoff status',7],remarks:['remarks',8],status:['implementation status',9],due:['committed completion date',10],closed:['actual closure date',11],odoo:['odoo remarks / blockers',12],owner:['responsible owner',13]};
 const companyDepts={};
-const COLS=['company','area','req','rd','cat','date','pri','remarks','status','due','closed','odoo','owner'];
-const COL_LABELS={company:'Company Name',area:'Area / Module',req:'Requirement / Action',rd:'Requesting Dept',cat:'Request Category',date:'Request Date',pri:'Priority',remarks:'Business Remarks',status:'Implementation Status',due:'Committed Completion',closed:'Actual Closure',odoo:"Odoo Remarks / Blockers",owner:'Responsible Owner'};
+const COLS=['company','area','req','rd','cat','date','pri','signoff','remarks','status','due','closed','odoo','owner'];
+const COL_LABELS={company:'Company Name',area:'Area / Module',req:'Requirement / Action',rd:'Requesting Dept',cat:'Request Category',date:'Request Date',pri:'Priority',signoff:'Business Signoff Status',remarks:'Business Remarks',status:'Implementation Status',due:'Committed Completion',closed:'Actual Closure',odoo:"Odoo Remarks / Blockers",owner:'Responsible Owner'};
 let depts=[]; let currentNoteId; let SEG={}; mcp=null; busy=false; ED=null; COLI={}; currentTeam='All'; expandState={};
 const msg=(t,bad)=>{const m=document.getElementById('syncMsg');m.textContent=t;m.style.fontWeight=bad?'700':'400'};
 
@@ -158,6 +158,7 @@ document.getElementById('tools').innerHTML=`<div class="fp"><div class="fp-top">
 <div class="fp-grid"><div><div class="fl">Department</div>${seg('dept',depts)}</div><div><div class="fl">Priority</div>${seg('pri',PRI)}</div>
 <div><div class="fl">Status</div><select class="sel" onchange="S.st=this.value;render()">${sts.map(x=>`<option value="${esc(x)}" ${S.st===x?'selected':''}>${x==='All'?'All statuses':esc(x)}</option>`).join('')}</select></div>
 <div><div class="fl">Company</div><select class="sel" onchange="S.co=this.value;render()"><option value="All">All Companies</option>${Object.keys(companyDepts).sort().map(c=>`<option value="${c}" ${S.co===c?'selected':''}>${c}</option>`).join('')}</select></div>
+<div><div class="fl">Signoff</div><select class="sel" onchange="S.so=this.value;render()"><option value="All">All Signoff Statuses</option>${['All','Signed','Not Signed','Pending'].map(x=>`<option value="${x}" ${S.so===x?'selected':''}>${x}</option>`).join('')}</select></div>
 <div><div class="fl">Duplicates</div><label class="tg"><input type="checkbox" ${S.hide?'checked':''} onchange="S.hide=this.checked;render()"> <span class="sl"></span><span>Hide duplicates</span></label></div>
 <div><div class="fl">Request date</div>${dr('rf','rt')}</div><div><div class="fl">Committed completion</div>${dr('cf','ct')}</div></div></div>`}
 function inR(v,f,t){if(!v)return true;const d=pd(v);if(!d)return true;return(!f||d>=pd(f))&&(!t||d<=pd(t))}
@@ -201,6 +202,7 @@ const dupHtml=t.dup?'<span class="b" style="background:#7c3aed">DUPLICATE of '+e
 const twinHtml=t.twin?'<span class="b rw">also in Master'+rw(t.twin)+'</span>':'';
 const overdueHtml=overdue(t)?'<span class="b" style="background:var(--crit)">OVERDUE</span>':'';
 const priHtml=(t.pri||'No priority').toUpperCase();
+const signoffHtml=t.signoff?`<span class="b">${esc(t.signoff)}</span>':'';
 const dupWarn=t.dup&&t.dup.pri!==t.pri?'<div class="meta late">⚠ '+esc(t.dup.src)+' sheet has priority "'+esc(t.dup.pri||'not set')+'" for this task</div>':'';
 
 return '<div class="t" style="--pc:'+v(PC[t.pri]||'--ns')+'">'+
@@ -209,7 +211,7 @@ return '<div class="t" style="--pc:'+v(PC[t.pri]||'--ns')+'">'+
 '<div class="blk rq"><h4>Business Requirement</h4>'+reqHtml+'</div>'+
 remHtml+
 odooHtml+
-'<div class="meta"><span>🏢 '+esc(t.company||'—')+'</span><span>👤 '+esc(t.owner||'Unassigned')+'</span><span>📅 Raised '+esc(t.date)+'</span>'+(t.due?'<span class="'+(overdue(t)?'late':'')+'">⏱ Due '+esc(t.due)+'</span>':'')+(t.closed?'<span>✅ Closed '+esc(t.closed)+'</span>':'')+'</div>'+editBlock(t)+'</div>';
+'<div class="meta"><span>🏢 '+esc(t.company||'—')+'</span><span>👤 '+esc(t.owner||'Unassigned')+'</span><span>📅 Raised '+esc(t.date)+'</span>'+signoffHtml+(t.due?'<span class="'+(overdue(t)?'late':'')+'">⏱ Due '+esc(t.due)+'</span>':'')+(t.closed?'<span>✅ Closed '+esc(t.closed)+'</span>':'')+'</div>'+editBlock(t)+'</div>';
 }
 function toggleExpand(key,field){expandState[key+'-'+field]=!expandState[key+'-'+field];const el=document.getElementById(field+'-'+key);const btn=el?.nextElementSibling;if(el&&btn){el.classList.toggle('expanded');btn.textContent=expandState[key+'-'+field]?'Show less':'Read more'}}
 function list(){const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();const q=norm(S.q);const words=q.split(/\s+/).filter(Boolean);const rank={Critical:0,High:1,Medium:2,Low:3};
@@ -221,7 +223,7 @@ function render(){const f=V();kpis(f);deptCards();tools();list()}
 function kpis(arr){const c=counts(arr);const open=arr.filter(openCheck).length;const crit=c.Critical||0;const high=c.High||0;const over=arr.filter(overdue).length;const closed=arr.filter(t=>t.status==='Closed'||t.status==='Done').length;const pct=arr.length?Math.round(closed/arr.length*100):0;document.getElementById('kpis').innerHTML=`<div class="kpi" style="--c:var(--crit)"><b>${arr.length}</b><span>Total Tasks</span></div><div class="kpi" style="--c:var(--high)"><b>${open}</b><span>Open</span></div><div class="kpi" style="--c:var(--crit)"><b>${crit}</b><span>Critical</span></div><div class="kpi" style="--c:var(--high)"><b>${high}</b><span>High</span></div><div class="kpi" style="--c:var(--prog)"><b>${over}</b><span>Overdue</span></div><div class="kpi" style="--c:var(--pend)"><b>${pct}%</b><span>Completion</span></div>`}
 const inList=t=>true;
 const hidden=t=>S.hide&&t.dup&&inList(t.dup);
-const V=()=>D.filter(t=>inList(t)&&!hidden(t)&&(S.co==='All'||!S.co||t.company===S.co)&&(S.dept==='All'||t.dept===S.dept));
+const V=()=>D.filter(t=>inList(t)&&!hidden(t)&&(S.co==='All'||!S.co||t.company===S.co)&&(S.dept==='All'||t.dept===S.dept)&&(S.so==='All'||!S.so||t.signoff===S.so));
 const STOP=new Set('the a an of to in for and or on with from by is be as at that this it into all any'.split(' '));
 const tk=s=>new Set((String(s).toLowerCase().match(/[a-z0-9]+/g)||[]).filter(w=>!STOP.has(w)));
 const nz=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -285,9 +287,9 @@ else{ED.err=1;ED.msg=out.join(' · ');list()}}
 function parse(src,rows){let hi=-1;for(let i=0;i<Math.min(rows.length,20);i++){const hs=(rows[i]||[]).map(x=>String(x||'').trim().toLowerCase());if(hs.some(h=>h.includes('requirement / action')||h.includes('requirement'))) {hi=i;break}}
 if(hi<0)hi=rows[1]?1:0;const hdr=(rows[hi]||[]).map(x=>String(x||''));const c={};
 for(const k in H){const i=hdr.findIndex(h=>h.trim().toLowerCase().replace(/^\s+/,'')===H[k][0]);c[k]=i<0?H[k][1]:i}
-c.extra=14;COLI[src]=c;let comp='';const out=[];const dt=s=>{s=String(s||'').trim();if(!s)return '';const d=pd(s);if(d&&!isNaN(d))return d.getDate()+' '+d.toLocaleString('en',{month:'short'})+' '+d.getFullYear();return s};
+c.extra=14;COLI[src]=c;let comp='';const dt=s=>{s=String(s||'').trim();if(!s)return '';const d=pd(s);if(d&&!isNaN(d))return d.getDate()+' '+d.toLocaleString('en',{month:'short'})+' '+d.getFullYear();return s};
 rows.slice(hi+1).forEach((r,i)=>{const g=j=>String(r[j]==null?'':r[j]).trim();if(!r.slice(0,15).some(x=>String(x||'').trim()))return;if(g(c.company))comp=g(c.company);if(!g(c.req))return;const p=g(c.pri).toLowerCase();const row=hi+i+2;
-out.push({row,id:src+':'+row,live:true,sr:g(c.status),src,dept:src==='Master'?'':src,company:comp,area:g(c.area),req:g(c.req),rd:g(c.rd),cat:g(c.cat),date:dt(g(c.date)),pri:p?p[0].toUpperCase()+p.slice(1):'',status:g(c.status)||'Not Set',remarks:g(c.remarks),due:dt(g(c.due)),closed:dt(g(c.closed)),odoo:g(c.odoo),owner:g(c.owner),extra:g(c.extra)})});return out}
+out.push({row,id:src+':'+row,live:true,sr:g(c.status),src,dept:src==='Master'?'':src,company:comp,area:g(c.area),req:g(c.req),rd:g(c.rd),cat:g(c.cat),date:dt(g(c.date)),pri:p?p[0].toUpperCase()+p.slice(1):'',signoff:g(c.signoff)||'',status:g(c.status)||'Not Set',remarks:g(c.remarks),due:dt(g(c.due)),closed:dt(g(c.closed)),odoo:g(c.odoo),owner:g(c.owner),extra:g(c.extra)})});return out}
 const csvRows=text=>{const rows=[];let row=[],s='',q=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'){if(q&&text[i+1]==='"'){s+='"';i++}else q=!q}else if(ch===','&&!q){row.push(s);s=''}else if((ch==='\n'||ch==='\r')&&!q){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(s);rows.push(row);row=[];s='' }else s+=ch}if(s||row.length){row.push(s);rows.push(row)}return rows};
 async function fetchPublicSheet(tab){const u='https://docs.google.com/spreadsheets/d/'+SHEET+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(tab);const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);const text=await r.text();const rows=csvRows(text);if(!rows.length||rows.length<2)throw new Error('No rows returned');return rows};
 async function sync(){if(busy)return;busy=true;const b=document.getElementById('syncBtn');b.disabled=true;msg('Syncing…');

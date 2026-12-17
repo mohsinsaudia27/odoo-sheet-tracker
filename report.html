@@ -148,12 +148,9 @@ th,td{border-color:#d1d5db}
 </div>
 </main>
 <script>
-const SHEET_ID='1_QvnBz0OR7IwShb1e6L_s3LzVxp_rOyLqxYxwWrxUWA';
-const TEAMS=['HR','Operations','IT','Accounting','Master'];
-const H={'status':['Status'], 'req':['Requirement / Action'], 'area':['Area'], 'cat':['Category'],
-  'pri':['Priority'], 'date':['Created Date'], 'due':['Due Date'], 'closed':['Closed Date'],
-  'remarks':['Business Remarks'], 'odoo':['Odoo Team Comments'], 'owner':['Owner'],
-  'company':['Company / Department']};
+const SHEET_ID='13lK4h2TlrQ62xD9K0tmHYtOpGf0DokU4M_21015z9Yg';
+const TABS=[['Master','Master Requirements Tracker '],['HR','HR Requirements'],['Operations','Operations Requirements '],['IT','IT Requirements'],['Accounting','Accounting Requirements']];
+const H={company:['company name',0],area:['area / module name',1],req:['requirement / action',2],rd:['requesting department',3],cat:['request category',4],date:['request date',5],pri:['priority',6],remarks:['remarks',8],status:['implementation status',9],due:['committed completion date',10],closed:['actual closure date',11],odoo:['odoo remarks / blockers',12],owner:['responsible owner',13]};
 
 let allData=[], filteredData=[], currentPage=1, pageSize=25;
 
@@ -208,7 +205,7 @@ async function loadAll(){
   document.getElementById('loading').classList.remove('hidden');
   document.getElementById('reportTable').classList.add('hidden');
   document.getElementById('emptyState').classList.add('hidden');
-  try{const results=await Promise.all(TEAMS.map(fetchSheet));
+  try{const results=await Promise.all(TABS.map(([,tab]) => fetchSheet(tab)));
   allData=results.flat();applyFilters()}catch(e){console.error(e);msg(document.getElementById('loading'),'Error loading data: '+e.message,true)}}
 
 function applyFilters(){
@@ -275,21 +272,33 @@ function toggleExpand(id,btn){
 
 function updateStats(){
   const total=filteredData.length;
+  const closedCount=filteredData.filter(d=>d.status==='Done').length;
+  const completionPct=total>0?Math.round(closedCount/total*100):0;
   const byPri={High:0,Medium:0,Low:0};const byStatus={};
   filteredData.forEach(d=>{byPri[d.pri]=(byPri[d.pri]||0)+1;byStatus[d.status]=(byStatus[d.status]||0)+1});
   const from=document.getElementById('dateFrom').value||'All time';
   const to=document.getElementById('dateTo').value||'All time';
   const team=document.getElementById('teamFilter').value||'All';
+  const unassessed=filteredData.filter(d=>!d.cat||d.cat==='').length;
+  const effectiveTotal=total-unassessed;
+  const effectivePct=effectiveTotal>0?Math.round(closedCount/effectiveTotal*100):0;
   document.getElementById('filtersSummary').innerHTML=`<span>Date: ${from} → ${to}</span><span>Team: ${team}</span><span>Priority: ${document.getElementById('priFilter').value||'All'}</span><span>Status: ${document.getElementById('statusFilter').value||'All'}</span>`;
   document.getElementById('statsGrid').innerHTML=`
 <div class="stat"><div class="stat-value">${total}</div><div class="stat-label">Total Requirements</div></div>
+<div class="stat"><div class="stat-value">${completionPct}%</div><div class="stat-label">Completion</div></div>
 <div class="stat"><div class="stat-value">${byPri.High||0}</div><div class="stat-label">High Priority</div></div>
 <div class="stat"><div class="stat-value">${byPri.Medium||0}</div><div class="stat-label">Medium Priority</div></div>
 <div class="stat"><div class="stat-value">${byPri.Low||0}</div><div class="stat-label">Low Priority</div></div>
 <div class="stat"><div class="stat-value">${byStatus['Done']||0}</div><div class="stat-label">Completed</div></div>
 <div class="stat"><div class="stat-value">${byStatus['In Progress']||0}</div><div class="stat-label">In Progress</div></div>
 <div class="stat"><div class="stat-value">${byStatus['Blocked']||0}</div><div class="stat-label">Blocked</div></div>
-<div class="stat"><div class="stat-value">${byStatus['Not Set']||0}</div><div class="stat-label">Not Set</div></div>`}
+<div class="stat"><div class="stat-value">${byStatus['Not Set']||0}</div><div class="stat-label">Not Set</div></div>`;
+  renderCompletionDonut(completionPct, effectivePct, effectiveTotal, closedCount);
+  renderCategoryBars();
+  renderCompanyBars();
+  renderDeptProgress();
+  renderPriorityMatrix();
+}
 
 function updatePagination(){
   const totalPages=Math.ceil(filteredData.length/pageSize)||1;
@@ -319,11 +328,148 @@ document.getElementById('searchInput').addEventListener('input',()=>{currentPage
 document.getElementById('pageSize').addEventListener('change',()=>{currentPage=1;render()});
 
 const today=new Date().toISOString().slice(0,10);
+
+// Render completion donut using SVG
+function renderCompletionDonut(completionPct, effectivePct, effectiveTotal, closedCount){
+  const donutEl=document.getElementById('completionDonut');
+  const radius=70;
+  const thickness=12;
+  const cx=radius+thickness/2;
+  const cy=radius+thickness/2;
+  const perimeter=2*Math.PI*radius;
+
+  const colors={completed:'#10b981',remaining:'#e5e7eb'};
+
+  let arcsvg=`<circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${colors.remaining}" stroke-width="${thickness}"/><circle cx="${cx}" cy="${cy}" r="${radius}" fill="none" stroke="${colors.completed}" stroke-width="${thickness}" stroke-dasharray="${perimeter}" stroke-dashoffset="${perimeter*(1-completionPct/100)}"/>`;
+
+  let textsvg=`<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-size="${radius/3}" fill="${colors.completed}">${completionPct}%</text><text x="${cx}" y="${cy+radius/2}" text-anchor="middle" dominant-baseline="middle" font-size="${radius/4}" fill="#6b7290">${closedCount} of ${effectiveTotal} closed</text>`;
+
+  donutEl.innerHTML=`<svg width="${radius*2+thickness}" height="${radius*2+thickness}" viewBox="0 0 ${radius*2+thickness} ${radius*2+thickness}" xmlns="http://www.w3.org/2000/svg">${arcsvg}${textsvg}</svg>`;
+}
+
+// Render category stacked bars
+function renderCategoryBars(){
+  const catData={};
+  filteredData.forEach(d=>{cat[d.cat]=(cat[d.cat]||{Done:0,InProgress:0,Blocked:0,NotSet:0,Total:0}).Total++;cat[d.cat][d.status]=(cat[d.cat][d.status]||0)+1});
+
+  const categories=Object.keys(catData).sort((a,b)=>catData[b].Total-catData[a].Total).slice(0,8);
+  const statusOrder=['Done','In Progress','Blocked','Not Set'];
+  const colorMap={Done:'#10b981',In Progress:'#3b82f6',Blocked:'#f59e0b',Not Set:'#6b7290'};
+
+  let html='';
+  categories.forEach(cat=> {
+    const d=catData[cat];
+    let total=d.Total;
+    html+=`<div class="blk"><div style="font-weight:700;margin-bottom:4px;color:#1e3a5f">${cat}</div>`;
+    statusOrder.forEach(st=> {
+      const v=d[st]||0;
+      if(v>0) html+=`<div style="height:${v*100/total||1}%;background:${colorMap[st]};color:#fff;font-size:${Math.max(10,12-v*2)}px;padding-right:4px;line-height:${Math.max(1,100-v)+'%'}">${st}: ${v}</div>`;
+    });
+    html+=`</div>`;
+  });
+  document.getElementById('categoryBars').innerHTML=html;
+}
+
+// Render company stacked bars
+function renderCompanyBars(){
+  const compData={};
+  filteredData.forEach(d=>{if(d.company){comp[d.company]=(comp[d.company]||{Done:0,InProgress:0,Blocked:0,NotSet:0,Total:0}).Total++;comp[d.company][d.status]=(comp[d.company][d.status]||0)+1}});
+
+  const companies=Object.keys(compData).sort((a,b)=>compData[b].Total-compData[a].Total).slice(0,8);
+  const statusOrder=['Done','In Progress','Blocked','Not Set'];
+  const colorMap={Done:'#10b981',In Progress:'#3b82f6',Blocked:'#f59e0b',Not Set:'#6b7290'};
+
+  let html='';
+  companies.forEach(comp=> {
+    const d=compData[comp];
+    let total=d.Total;
+    html+=`<div class="blk"><div style="font-weight:700;margin-bottom:4px;color:#1e3a5f">${comp}</div>`;
+    statusOrder.forEach(st=> {
+      const v=d[st]||0;
+      if(v>0) html+=`<div style="height:${v*100/total||1}%;background:${colorMap[st]};color:#fff;font-size:${Math.max(10,12-v*2)}px;padding-right:4px;line-height:${Math.max(1,100-v)+'%'}">${st}: ${v}</div>`;
+    });
+    html+=`</div>`;
+  });
+  document.getElementById('companyBars').innerHTML=html;
+}
+
+// Render department progress
+function renderDeptProgress(){
+  const deptData={};
+  filteredData.forEach(d=>{if(d.rd){dept[d.rd]=(dept[d.rd]||{Done:0,Total:0}).Total++;dept[d.rd][d.status]=(dept[d.rd][d.status]||0)+1}});
+
+  const departments=Object.keys(deptData).sort((a,b)=>deptData[b].Total-deptData[a].Total).slice(0,6);
+  const colorMap={Done:'#10b981',In Progress:'#3b82f6',Blocked:'#f59e0b',Not Set:'#6b7290'};
+
+  let html='';
+  departments.forEach(dept=> {
+    const d=deptData[dept];
+    let total=d.Total;
+    const donePct=total>0?Math.round(d.Done/total*100):0;
+    html+=`<div class="blk"><div style="font-weight:700;margin-bottom:4px;color:#1e3a5f;display:flex;justify-content:space-between">
+      ${dept}<span>${donePct}% done</span>
+    </div>`;
+    html+=`<div style="background:var(--bd);height:8px;border-radius:4px;overflow:hidden">
+      <div style="width:${donePct}%;background:${colorMap['Done']};height:100%"></div>
+    </div></div>`;
+  });
+  document.getElementById('deptProgress').innerHTML=html;
+}
+
+// Render priority matrix
+function renderPriorityMatrix(){
+  const statuses=['Done','In Progress','Blocked','Not Set'];
+  const priorities=['High','Medium','Low'];
+  let html='';
+
+  // Header row
+  html+=`<div style="background:#1e3a5f;color:#fff;padding:6px 4px;font-size:11px;font-weight:700;text-align:center">Pri</div>`;
+  statuses.forEach(s=> html+=`<div style="background:#1e3a5f;color:#fff;padding:6px 4px;font-size:11px;font-weight:700;text-align:center">${s}</div>`);
+
+  priorities.forEach(pri=> {
+    html+=`<div style="background:#f8fafc;padding:6px 4px;font-size:11px;text-align:center;font-weight:600">${pri}</div>`;
+    statuses.forEach(s=> {
+      const d=filteredData.filter(f=>f.pri===pri&&f.status===s);
+      html+=`<div style="background:${d.length>0?('#e0f7fa'):('#fafafa')};padding:6px 4px;font-size:11px;text-align:center;color:#6b7290">${d.length}</div>`;
+    });
+  });
+
+  document.getElementById('priorityMatrix').innerHTML=html;
+}
+</script>
+</body>
+</html>
 const monthAgo=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
 document.getElementById('dateFrom').value=monthAgo;
 document.getElementById('dateTo').value=today;
 
 loadAll();
 </script>
+<!-- Completion Donut -->
+<div id="completionDonut" style="width:160px;height:160px;margin:0 auto 2rem"></div>
+
+<!-- Category Bars -->
+<div class="card" style="margin-top:2rem">
+  <h2 style="margin:0 0 1rem 0;color:#1e3a5f">Implementation by Category</h2>
+  <div id="categoryBars" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;max-height:400px;overflow-y:auto"></div>
+</div>
+
+<!-- Company Bars -->
+<div class="card" style="margin-top:2rem">
+  <h2 style="margin:0 0 1rem 0;color:#1e3a5f">Implementation by Company</h2>
+  <div id="companyBars" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;max-height:400px;overflow-y:auto"></div>
+</div>
+
+<!-- Department Progress -->
+<div class="card" style="margin-top:2rem">
+  <h2 style="margin:0 0 1rem 0;color:#1e3a5f">Progress by Department</h2>
+  <div id="deptProgress" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1rem;max-height:500px;overflow-y:auto"></div>
+</div>
+
+<!-- Priority Matrix -->
+<div class="card" style="margin-top:2rem">
+  <h2 style="margin:0 0 1rem 0;color:#1e3a5f">Status by Priority Matrix</h2>
+  <div id="priorityMatrix" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;max-height:400px;overflow-y:auto"></div>
+</div>
 </body>
 </html>
